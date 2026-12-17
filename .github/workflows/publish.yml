@@ -1,0 +1,42 @@
+name: Publish signed APK 4.2
+on:
+  push:
+    branches: [publish-4.2]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /WA-Bot-Engine-v4.2.apk
+          sparse-checkout-cone-mode: false
+      - name: Prepare upgrade test
+        run: |
+          sudo chown "$USER" /dev/kvm
+          curl -fsSL https://github.com/zlyvo/whatsapp-response/releases/download/v4.1/WA-Bot-Engine-v4.1.apk -o previous.apk
+          echo '62a2c2ec8fc3df036dc413b3a631f66006924b25f709c5cc0e6962d28469100d  previous.apk' | sha256sum -c
+      - name: Install 4.1 and update to 4.2
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install previous.apk
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+            adb install -r WA-Bot-Engine-v4.2.apk
+            adb shell dumpsys package id.zlyvo.response | grep -F 'versionName=4.2'
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+      - name: Verify release and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'b7d50060271fe6db5372e5b548cf2e0fe4aae1ae6243eaf3031cc583486a43fa  WA-Bot-Engine-v4.2.apk' | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify WA-Bot-Engine-v4.2.apk
+          gh release create v4.2 WA-Bot-Engine-v4.2.apk --target 266c6b00d80c770fe9fe10055a47ef8375e6852a --title "WA Bot Engine 4.2" --notes 'Unduh WA-Bot-Engine-v4.2.apk di Assets. Android 8.0 atau lebih baru. Bisa dipasang langsung di atas versi rilis 4.1. Ikon lebih kecil dan sakelar Service hanya di beranda. Daftar pengecualian grup dihapus. Grup yang dulu dikecualikan bisa menerima balasan jika sesuai dengan aturan aktif.
+
+          SHA-256 APK  b7d50060271fe6db5372e5b548cf2e0fe4aae1ae6243eaf3031cc583486a43fa'
