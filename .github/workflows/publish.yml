@@ -1,0 +1,25 @@
+name: Publish signed APK 4.1
+on:
+  push:
+    branches: [publish-4.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /WA-Bot-Engine-v4.1.apk
+          sparse-checkout-cone-mode: false
+      - name: Verify release and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '62a2c2ec8fc3df036dc413b3a631f66006924b25f709c5cc0e6962d28469100d  WA-Bot-Engine-v4.1.apk' | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify WA-Bot-Engine-v4.1.apk
+          gh release create v4.1 WA-Bot-Engine-v4.1.apk --target 5c10f912113bc516bd4e08de0183565683f3eca6 --title "WA Bot Engine 4.1" --notes 'Unduh WA-Bot-Engine-v4.1.apk di Assets. Android 8.0 atau lebih baru. Jika versi debug 4.0 masih terpasang, ekspor konfigurasi sebelum mencopotnya karena sertifikat berbeda. Impor kembali aturan dan isi ulang kunci API setelah instalasi.
+
+          SHA-256 APK  62a2c2ec8fc3df036dc413b3a631f66006924b25f709c5cc0e6962d28469100d'
