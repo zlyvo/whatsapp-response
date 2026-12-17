@@ -1,0 +1,42 @@
+name: Publish signed APK 4.3
+on:
+  push:
+    branches: [publish-4.3]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /WA-Bot-Engine-v4.3.apk
+          sparse-checkout-cone-mode: false
+      - name: Prepare upgrade test
+        run: |
+          sudo chown "$USER" /dev/kvm
+          curl -fsSL https://github.com/zlyvo/whatsapp-response/releases/download/v4.2/WA-Bot-Engine-v4.2.apk -o previous.apk
+          echo 'b7d50060271fe6db5372e5b548cf2e0fe4aae1ae6243eaf3031cc583486a43fa  previous.apk' | sha256sum -c
+      - name: Install 4.2 and update to 4.3
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install previous.apk
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+            adb install -r WA-Bot-Engine-v4.3.apk
+            adb shell dumpsys package id.zlyvo.response | grep -F 'versionName=4.3'
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+      - name: Verify release and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '36a6b16b33fab60773467f26ae3c956fb9a2284309ff4f0910df7cee882b2163  WA-Bot-Engine-v4.3.apk' | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify WA-Bot-Engine-v4.3.apk
+          gh release create v4.3 WA-Bot-Engine-v4.3.apk --target 05f9a44cf1868f30e00724dedba8aca67e418819 --title "WA Bot Engine 4.3" --notes 'Unduh WA-Bot-Engine-v4.3.apk di Assets. Android 8.0 atau lebih baru. Bisa dipasang langsung di atas versi rilis 4.2. Tampilan baru untuk beranda, statistik interaktif, navigasi, dan panel uji koneksi. Ketuk + untuk membuat aturan langsung dari beranda.
+
+          SHA-256 APK  36a6b16b33fab60773467f26ae3c956fb9a2284309ff4f0910df7cee882b2163'
