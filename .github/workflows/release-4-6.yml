@@ -1,0 +1,45 @@
+name: Publish signed APK 4.6
+on:
+  push:
+    branches: [publish-4.6]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /WA-Bot-Engine-v4.6.apk
+          sparse-checkout-cone-mode: false
+      - name: Prepare upgrade test
+        run: |
+          sudo chown "$USER" /dev/kvm
+          curl -fsSL https://github.com/zlyvo/whatsapp-response/releases/download/v4.5/WA-Bot-Engine-v4.5.apk -o previous.apk
+          echo '753e391f77de551e6f1b60e6f278bde7fcc170d0029499f119118a4428c860b1  previous.apk' | sha256sum -c
+      - name: Install 4.5 and update to 4.6
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install previous.apk
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+            sleep 3
+            adb install -r WA-Bot-Engine-v4.6.apk
+            adb shell dumpsys package id.zlyvo.response | grep -F 'versionName=4.6'
+            adb shell am start -W -n id.zlyvo.response/.MainActivity
+            sleep 3
+            adb shell pidof id.zlyvo.response
+      - name: Verify release and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '9e67d9517834f627c54faf772b834371a48bbf5c5ded297980d1229aa71d1495  WA-Bot-Engine-v4.6.apk' | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify WA-Bot-Engine-v4.6.apk
+          gh release create v4.6 WA-Bot-Engine-v4.6.apk --target af4ac8a8343f231a061addb536b4ec7fe5f64f3e --title "WA Bot Engine 4.6" --notes 'Download WA-Bot-Engine-v4.6.apk for Android 8.0 or later. Install directly over the signed 4.5 release. Drag to reorder API connections. AI rules use the first successful response from OpenAI-compatible, Google Gemini or Cloudflare Workers AI connections. One shared system instruction applies to all models. Password-protected exports include API keys. Restoring an encrypted backup replaces connections and disables existing AI rules for review. Button outlines now use the subtle theme border.
+
+          SHA-256 APK  9e67d9517834f627c54faf772b834371a48bbf5c5ded297980d1229aa71d1495'
